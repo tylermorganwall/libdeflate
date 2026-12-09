@@ -1,5 +1,88 @@
 # libdeflate release notes
 
+## Version 1.27
+
+* Significantly improved compression and decompression performance, due to a
+  variety of different optimizations.
+
+  The speedup varies by compression level, compiler, CPU, and source data.
+  However, benchmarks on `x86_64` (specifically: an AMD Ryzen 9 9950X processor,
+  clang 23.1.5 at `-O2`, and measuring geometric mean change across a corpus of
+  different file types) showed the following changes to (de)compression speed:
+
+  | Level | Compression | Decompression |
+  |------:|------------:|--------------:|
+  |     5 |      +4.98% |       +19.37% |
+  |     6 |     +19.08% |       +21.21% |
+  |     7 |     +35.79% |       +20.99% |
+  |     8 |     +53.32% |       +21.18% |
+  |     9 |     +62.10% |       +21.39% |
+  |    10 |     +30.04% |       +20.93% |
+  |    11 |     +50.04% |       +21.79% |
+  |    12 |     +66.41% |       +20.86% |
+
+  ARM64 got much faster as well.
+
+  The compressed output remains the same.  Compression speed at levels 1-4 did
+  not change significantly (but decompression got faster regardless of level).
+
+  As a tradeoff, memory usage has increased a bit: each compressor at levels 5-9
+  is now about 30% larger in 64-bit builds (increased from 652 KiB to 844 KiB),
+  or about 10% larger in 32-bit builds.  Each decompressor is now about 70%
+  larger (increased from 11.3 KiB to 19.3 KiB).
+
+  Thanks to Parker Loflin for several of these optimizations, including the
+  large compression speed improvements at levels 5-9.
+
+* The library now uses C11 atomics (when supported by the compiler) to avoid
+  ThreadSanitizer warnings during CPU feature detection and dynamic dispatch.
+
+* The `libdeflate-gzip` program now reads its input files into memory instead of
+  memory mapping them, to ensure that they won't be concurrently modified during
+  compression or decompression.
+
+* The API documentation now explicitly mentions that input and output buffers
+  must not be concurrently modified.
+
+* The `libdeflate-gzip` program now initially creates files with mode `0600`;
+  restores the owner prior to restoring the mode; and strips the setuid, setgid,
+  and sticky bits.  This increases safety in certain cases.
+
+* The compression and decompression functions now reject sizes above 8 EiB in
+  64-bit binaries or 2 GiB in 32-bit binaries, to avoid undefined behavior in
+  the C code.  This only applies to cases where a single contiguous buffer is
+  that large; a series of smaller compressed chunks is perfectly fine.
+
+* The `*_compress_bound()` functions now clamp the returned size to `SIZE_MAX`
+  if the computed size would have been greater than that.
+
+* Added `-DLIBDEFLATE_NO_LIBC_FALLBACKS` support for freestanding builds.
+
+## Version 1.26
+
+* Added support for compression level -1 as an alias for the default compression
+  level (6).
+
+* libdeflate now requires a C11 compiler.  For Visual Studio builds, this bumps
+  the minimum version up to Visual Studio 2019 v16.8.
+
+* Fixed build failures with clang 18 specifically (clang 19+ unaffected).
+
+* Fixed build failure with glibc 2.43 and later.
+
+* Enabled unaligned access optimizations on all PowerPC variants.
+
+* Improved CRC-32 performance on Arm Neoverse V-Series processors by selecting a
+  faster CRC-32 implementation for these processors.
+
+* The CMakeLists.txt now supports the user overriding `CMAKE_C_FLAGS_RELEASE`.
+
+* The CMakeLists.txt no longer runs installation commands when it is built as a
+  subproject.
+
+* The prebuilt Windows binaries are now 64-bit only.  Prebuilt 32-bit binaries
+  are no longer provided, though they can still be built by users.
+
 ## Version 1.25
 
 * Fixed a build error with gcc 16.

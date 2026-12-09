@@ -1,7 +1,7 @@
 Package: libdeflate
 Type: Package
 Title: DEFLATE Compression and Static Library 
-Version: 1.25-0
+Version: 1.27-0
 Authors@R: 
     c(
       person(
