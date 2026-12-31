@@ -1,11 +1,10 @@
-// File: src/libdeflate_wrapper.c
-
 #define R_NO_REMAP
 
 #include <R.h>
 #include <Rinternals.h>
 #include <R_ext/Rdynload.h>
-#include <R_ext/Print.h> 
+#include <R_ext/Print.h>
+#include <R_ext/Visibility.h>
 #include <R_ext/Memory.h> 
 #include <libdeflate.h>
 
@@ -25,7 +24,6 @@ static void decompressor_finalizer(SEXP ptr) {
 
 //=== compressor wrappers ====================================================
 
-// .Call("C_alloc_compressor", integer level)
 SEXP C_alloc_compressor(SEXP level_SEXP) {
     int level = INTEGER(level_SEXP)[0];
     struct libdeflate_compressor *c = libdeflate_alloc_compressor(level);
@@ -37,7 +35,6 @@ SEXP C_alloc_compressor(SEXP level_SEXP) {
     return ext;
 }
 
-// .Call("C_deflate_compress", extptr, raw_input)
 SEXP C_deflate_compress(SEXP compressor_SEXP, SEXP input_raw) {
     struct libdeflate_compressor *c = R_ExternalPtrAddr(compressor_SEXP);
     if (!c) Rf_error("Invalid compressor");
@@ -58,8 +55,7 @@ SEXP C_deflate_compress(SEXP compressor_SEXP, SEXP input_raw) {
 
 //=== decompressor wrappers ==================================================
 
-// .Call("C_alloc_decompressor")
-SEXP C_alloc_decompressor(SEXP dummy) {
+SEXP C_alloc_decompressor(void) {
     struct libdeflate_decompressor *d = libdeflate_alloc_decompressor();
     if (!d) Rf_error("libdeflate_alloc_decompressor() failed");
 
@@ -69,7 +65,6 @@ SEXP C_alloc_decompressor(SEXP dummy) {
     return ext;
 }
 
-// .Call("C_deflate_decompress", extptr, raw_input, integer expected_output_length)
 SEXP C_deflate_decompress(SEXP decompressor_SEXP, SEXP input_raw, SEXP out_len_SEXP) {
     struct libdeflate_decompressor *d = (struct libdeflate_decompressor*) R_ExternalPtrAddr(decompressor_SEXP);
     if (!d) Rf_error("Invalid decompressor external pointer");
@@ -90,7 +85,7 @@ SEXP C_deflate_decompress(SEXP decompressor_SEXP, SEXP input_raw, SEXP out_len_S
 
     if (actual_out < out_len_expected) {
         R_xlen_t new_len = (R_xlen_t) actual_out;
-        Rf_xlengthgets(out_raw, new_len);  // adjust user‐visible length
+        Rf_xlengthgets(out_raw, new_len);  // adjust user-visible length
     }
 
     UNPROTECT(1);
@@ -102,12 +97,13 @@ SEXP C_deflate_decompress(SEXP decompressor_SEXP, SEXP input_raw, SEXP out_len_S
 static const R_CallMethodDef CallEntries[] = {
     {"C_alloc_compressor",   (DL_FUNC) &C_alloc_compressor,   1},
     {"C_deflate_compress",   (DL_FUNC) &C_deflate_compress,   2},
-    {"C_alloc_decompressor", (DL_FUNC) &C_alloc_decompressor, 1},
+    {"C_alloc_decompressor", (DL_FUNC) &C_alloc_decompressor, 0},
     {"C_deflate_decompress", (DL_FUNC) &C_deflate_decompress, 3},
     {NULL, NULL, 0}
 };
 
-void R_init_libdeflatewrapper(DllInfo *dll) {
+void attribute_visible R_init_libdeflate(DllInfo *dll) {
     R_registerRoutines(dll, NULL, CallEntries, NULL, NULL);
     R_useDynamicSymbols(dll, FALSE);
+    R_forceSymbols(dll, TRUE);
 }
